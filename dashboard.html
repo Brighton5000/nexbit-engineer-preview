@@ -132,6 +132,11 @@ th{color:#18bd8b}
 <button type="button" id="checkMobileEngineer">Test Mobile Engineer Connection</button>
 </div>
 <p id="mobileEngineerStatus" class="small">Connection not tested yet.</p>
+<div class="form-actions" style="margin-top:12px">
+<button type="button" id="analyzeMobileProject">Analyze Retail App Repository</button>
+</div>
+<p class="small">Repository analysis reads project structure and selected configuration files only. It does not create commits or change files.</p>
+<pre id="mobileProjectAnalysis" class="details" style="display:none;max-width:none;overflow:auto;white-space:pre-wrap"></pre>
 </div>
 
 <div class="section">
@@ -408,6 +413,32 @@ document.getElementById("checkMobileEngineer").addEventListener("click",async()=
  }finally{
   button.disabled=false;
   button.textContent="Test Mobile Engineer Connection";
+ }
+});
+
+document.getElementById("analyzeMobileProject").addEventListener("click",async()=>{
+ const button=document.getElementById("analyzeMobileProject");
+ const status=document.getElementById("mobileEngineerStatus");
+ const output=document.getElementById("mobileProjectAnalysis");
+ button.disabled=true;
+ button.textContent="Analyzing repository...";
+ status.textContent="Reading repository structure and selected project configuration files...";
+ output.style.display="none";
+ try{
+  const {data,error}=await db.functions.invoke("ai-mobile-engineer",{body:{action:"analyze_project"}});
+  if(error||!data||!data.success){
+   status.textContent="Project analysis failed: "+safe(data&&data.error?data.error:error?error.message:"Unknown error")+". No repository files were changed.";
+   return;
+  }
+  output.textContent=JSON.stringify(data,null,2);
+  output.style.display="block";
+  status.textContent="Analysis complete. Repository: "+safe(data.repository)+". Branch: "+safe(data.branch)+". Files found: "+safe(data.total_files)+". Read-only; no files changed.";
+  output.scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(error){
+  status.textContent="Project analysis failed: "+safe(error&&error.message?error.message:"Unexpected error")+". No repository files were changed.";
+ }finally{
+  button.disabled=false;
+  button.textContent="Analyze Retail App Repository";
  }
 });
 
