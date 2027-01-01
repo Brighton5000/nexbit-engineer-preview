@@ -855,6 +855,48 @@ document.getElementById("logout").addEventListener("click",async()=>{
 });
 
 
+
+document.getElementById("orchestratorTasks").addEventListener("click", async event => {
+ const button = event.target.closest(".sendMobileTask");
+ if (!button) return;
+ const status = document.getElementById("orchestratorStatus");
+ const review = document.getElementById("mobileProposalReview");
+ button.disabled = true;
+ button.textContent = "Preparing...";
+ status.textContent = "Sending the selected task to AI Mobile Engineer for a reviewable code proposal...";
+ try {
+  const { data: task, error: taskError } = await db.from("ai_project_tasks")
+   .select("id,title,description,phase,status")
+   .eq("id", button.dataset.taskId).single();
+  if (taskError || !task) throw new Error(taskError ? taskError.message : "Task not found.");
+  if (task.phase !== "Frontend" || task.status !== "pending") throw new Error("Only pending frontend tasks can be sent to the Mobile Engineer in this stage.");
+  const { data, error } = await db.functions.invoke("ai-mobile-engineer", {
+   body: {
+    action: "generate_proposal",
+    task_title: task.title,
+    task_description: task.description + " Build only the relevant mobile UI in App.tsx. Do not add database calls, authentication, payments, printer integration, or fake saved data. Preserve existing navigation and TypeScript compatibility.",
+    file_path: "App.tsx"
+   }
+  });
+  if (error || !data || !data.success) throw new Error(data && data.error ? data.error : error ? await mobileFunctionError(error) : "Unknown proposal error.");
+  if (!data.proposal_ready) throw new Error(data.summary || "The Mobile Engineer needs more context.");
+  latestMobileProposalId = data.proposal_id;
+  document.getElementById("mobileProposalSummary").textContent = data.summary || "Proposal generated.";
+  document.getElementById("mobileProposalRisks").textContent = "Risks: " + ((data.risks || []).join(" · ") || "None reported by AI.");
+  document.getElementById("mobileProposalChecks").textContent = "Checks to run later: " + ((data.checks_to_run || []).join(" · ") || "Not specified.");
+  document.getElementById("mobileProposalContent").textContent = data.proposed_file_content || "";
+  document.getElementById("mobileProposalNotice").textContent = "Proposal ID: " + data.proposal_id + " · Expires: " + data.expires_at + ". No tests have been run. Approval writes only to " + data.branch + ".";
+  review.style.display = "block";
+  status.textContent = "Proposal ready for your review. The task remains pending until code is approved, applied, and verified.";
+  review.scrollIntoView({ behavior: "smooth", block: "start" });
+ } catch (error) {
+  status.textContent = "Mobile Engineer dispatch failed: " + safe(error && error.message ? error.message : "Unexpected error");
+ } finally {
+  button.disabled = false;
+  button.textContent = "Prepare Code Proposal";
+ }
+});
+
 document.getElementById("runOrchestratorPreview").addEventListener("click", async () => {
  const button = document.getElementById("runOrchestratorPreview");
  const status = document.getElementById("orchestratorStatus");
@@ -892,7 +934,7 @@ document.getElementById("runOrchestratorPreview").addEventListener("click", asyn
   summary.style.display = "grid";
   const readiness = value => value === "limited" ? "LIMITED" : value === "partial" ? "PARTIAL" : value === "not_configured" ? "NOT CONFIGURED" : "PLANNING ONLY";
   document.getElementById("orchestratorTasks").innerHTML = (data.tasks || []).map(task =>
-   '<tr><td>' + safe(task.sequence) + '</td><td><strong>' + safe(task.title) + '</strong></td><td>' + safe(task.phase) + '</td><td>' + safe(task.priority) + '</td><td>' + safe(task.agent) + '<div class="small">' + safe(task.capability) + '</div></td><td>' + safe(readiness(task.availability)) + '</td></tr>'
+   '<tr><td>' + safe(task.sequence) + '</td><td><strong>' + safe(task.title) + '</strong></td><td>' + safe(task.phase) + '</td><td>' + safe(task.priority) + '</td><td>' + safe(task.agent) + '<div class="small">' + safe(task.capability) + '</div></td><td>' + safe(readiness(task.availability)) + (task.availability === "limited" && task.sequence !== 1 ? '<div style="margin-top:8px"><button type="button" class="sendMobileTask" data-task-id="' + safe(task.task_id) + '">Prepare Code Proposal</button></div>' : '') + '</td></tr>'
   ).join("");
   tableWrap.style.display = "block";
   status.textContent = "Routing preview complete. " + safe(data.message) + " No tasks dispatched; no statuses changed; no code written.";
