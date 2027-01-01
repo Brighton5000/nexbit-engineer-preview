@@ -170,6 +170,24 @@ th{color:#18bd8b}
 <pre id="mobileProjectAnalysis" class="details" style="display:none;max-width:none;overflow:auto;white-space:pre-wrap"></pre>
 </div>
 
+
+<div class="section" id="orchestratorSection">
+<h2>NexBit AI Orchestrator</h2>
+<p class="small">Read-only routing preview for the approved retail project. This view does not dispatch tasks, change task status, or write code.</p>
+<div class="form-actions">
+<button type="button" id="runOrchestratorPreview" class="gold">Analyze &amp; Route Project Tasks</button>
+</div>
+<p id="orchestratorStatus" class="small">Orchestrator preview has not been run yet.</p>
+<div id="orchestratorSummary" class="cards" style="display:none"></div>
+<div id="orchestratorTableWrap" style="display:none">
+<table>
+<thead><tr><th>#</th><th>Engineering Task</th><th>Phase</th><th>Priority</th><th>Assigned Agent</th><th>Agent Readiness</th></tr></thead>
+<tbody id="orchestratorTasks"></tbody>
+</table>
+</div>
+<pre id="orchestratorRaw" class="details" style="display:none;max-width:none;overflow:auto;white-space:pre-wrap"></pre>
+</div>
+
 <div class="section">
 <h2>Services Management</h2>
 <p class="small">Add and manage services offered by NexBit.</p>
@@ -834,6 +852,58 @@ document.getElementById("projectsTable").addEventListener("click",async event=>{
 document.getElementById("logout").addEventListener("click",async()=>{
  await db.auth.signOut();
  window.location.href="admin.html";
+});
+
+
+document.getElementById("runOrchestratorPreview").addEventListener("click", async () => {
+ const button = document.getElementById("runOrchestratorPreview");
+ const status = document.getElementById("orchestratorStatus");
+ const summary = document.getElementById("orchestratorSummary");
+ const tableWrap = document.getElementById("orchestratorTableWrap");
+ const raw = document.getElementById("orchestratorRaw");
+ button.disabled = true;
+ button.textContent = "Analyzing tasks...";
+ status.textContent = "Reading approved project plan and assigning suitable Agents...";
+ summary.style.display = "none";
+ tableWrap.style.display = "none";
+ raw.style.display = "none";
+ try {
+  const { data, error } = await db.functions.invoke("ai-orchestrator", { body: { action: "preview_plan", plan_id: "70ca75be-289d-40ba-99f0-ba9a5e22c412" } });
+  if (error || !data || !data.success) {
+   let detail = data && data.error ? data.error : error && error.message ? error.message : "Unknown error";
+   try {
+    if (error && error.context && typeof error.context.clone === "function") {
+     const payload = await error.context.clone().json();
+     if (payload && payload.error) detail = payload.error;
+    }
+   } catch (_) {}
+   status.textContent = "Orchestrator failed: " + safe(detail);
+   if (data) { raw.textContent = JSON.stringify(data, null, 2); raw.style.display = "block"; }
+   return;
+  }
+  const counts = data.counts || {};
+  summary.innerHTML = [
+   ["Total Tasks", counts.total ?? 0],
+   ["Mobile Engineer (limited)", counts.mobile_engineer_limited ?? 0],
+   ["Partial Routing", counts.partial ?? 0],
+   ["Agents Not Configured", counts.agents_not_configured ?? 0],
+   ["Planning Only", counts.planning_only ?? 0]
+  ].map(item => '<div class="card"><p>' + safe(item[0]) + '</p><strong>' + safe(item[1]) + '</strong></div>').join("");
+  summary.style.display = "grid";
+  const readiness = value => value === "limited" ? "LIMITED" : value === "partial" ? "PARTIAL" : value === "not_configured" ? "NOT CONFIGURED" : "PLANNING ONLY";
+  document.getElementById("orchestratorTasks").innerHTML = (data.tasks || []).map(task =>
+   '<tr><td>' + safe(task.sequence) + '</td><td><strong>' + safe(task.title) + '</strong></td><td>' + safe(task.phase) + '</td><td>' + safe(task.priority) + '</td><td>' + safe(task.agent) + '<div class="small">' + safe(task.capability) + '</div></td><td>' + safe(readiness(task.availability)) + '</td></tr>'
+  ).join("");
+  tableWrap.style.display = "block";
+  status.textContent = "Routing preview complete. " + safe(data.message) + " No tasks dispatched; no statuses changed; no code written.";
+  raw.textContent = JSON.stringify({ project_id: data.project_id, plan_id: data.plan_id, writes_performed: data.writes_performed, tasks_changed: data.tasks_changed }, null, 2);
+  raw.style.display = "block";
+ } catch (error) {
+  status.textContent = "Orchestrator failed: " + safe(error && error.message ? error.message : "Unexpected error");
+ } finally {
+  button.disabled = false;
+  button.textContent = "Analyze & Route Project Tasks";
+ }
 });
 
 loadDashboard();
