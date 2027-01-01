@@ -511,7 +511,23 @@ document.getElementById("initializeMobileProject").addEventListener("click",asyn
  finally{button.disabled=false;button.textContent="Initialize Mobile App Starter";}
 });
 
-async function mobileFunctionError(error){let message=error&&error.message?error.message:"Unknown error";try{const response=error&&error.context;if(response&&typeof response.clone==="function"){const payload=await response.clone().json();if(payload&&payload.error)message=payload.error;}}catch(_){}return message;}
+async function mobileFunctionError(error){
+ let detail=error&&error.message?error.message:"Unknown error";
+ try{
+  const response=error&&error.context;
+  if(response&&typeof response.clone==="function"){
+   const copy=response.clone();
+   const raw=await copy.text();
+   let payload=null;try{payload=JSON.parse(raw);}catch(_){}
+   const status=response.status||"";
+   const code=response.headers&&response.headers.get("sb-error-code");
+   if(payload&&payload.error)detail=payload.error;
+   else if(raw&&raw.trim())detail=raw.slice(0,500);
+   detail=(status?"HTTP "+status+". ":"")+(code?"Code "+code+". ":"")+detail;
+  }
+ }catch(_){}
+ return detail;
+}
 let latestMobileProposalId=null;
 document.getElementById("mobileProposalForm").addEventListener("submit",async event=>{
  event.preventDefault();
@@ -521,7 +537,7 @@ document.getElementById("mobileProposalForm").addEventListener("submit",async ev
  button.disabled=true;button.textContent="Generating proposal...";status.textContent="NexBit AI is reviewing the selected file and preparing a proposal...";review.style.display="none";latestMobileProposalId=null;
  try{
   const {data,error}=await db.functions.invoke("ai-mobile-engineer",{body:{action:"generate_proposal",task_title:title,task_description:description,file_path:path}});
-  if(error||!data||!data.success){status.textContent="Proposal generation failed: "+safe(data&&data.error?data.error:error?await mobileFunctionError(error):"Unknown error");return;}
+  if(error||!data||!data.success){const detail=data&&data.error?data.error:error?await mobileFunctionError(error):"Unknown error";const notice="Proposal generation failed: "+detail+". No proposal was saved and no GitHub files were changed.";status.textContent=notice;message.textContent=notice;status.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(!data.proposal_ready){status.textContent="No code proposal was created. "+safe(data.summary||data.message||"More context is required.");return;}
   latestMobileProposalId=data.proposal_id;
   document.getElementById("mobileProposalSummary").textContent=data.summary||"Proposal generated.";
@@ -530,7 +546,7 @@ document.getElementById("mobileProposalForm").addEventListener("submit",async ev
   document.getElementById("mobileProposalContent").textContent=data.proposed_file_content||"";
   document.getElementById("mobileProposalNotice").textContent="Proposal ID: "+data.proposal_id+" · Expires: "+data.expires_at+". No tests have been run. Approval writes only to "+data.branch+".";
   review.style.display="block";status.textContent="Proposal ready for your review. No repository files have changed.";review.scrollIntoView({behavior:"smooth",block:"start"});
- }catch(error){status.textContent="Proposal generation failed: "+safe(error&&error.message?error.message:"Unexpected error");}
+ }catch(error){const notice="Proposal generation failed: "+safe(error&&error.message?error.message:"Unexpected error")+". No proposal was saved and no GitHub files were changed.";status.textContent=notice;message.textContent=notice;status.scrollIntoView({behavior:"smooth",block:"center");}
  finally{button.disabled=false;button.textContent="Generate Mobile Code Proposal";}
 });
 document.getElementById("applyMobileProposal").addEventListener("click",async()=>{
