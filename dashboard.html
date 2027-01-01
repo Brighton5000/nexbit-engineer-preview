@@ -141,9 +141,9 @@ th{color:#18bd8b}
 <p class="small">AI Mobile Engineer can generate a code proposal for review. It stores the proposal securely; it does not change GitHub until you approve.</p>
 <form id="mobileProposalForm" style="margin-top:14px">
 <label for="mobileTaskTitle">Task title</label>
-<input id="mobileTaskTitle" maxlength="200" placeholder="e.g. Build the retail app home screen" required>
+<input id="mobileTaskTitle" maxlength="200" value="Build the retail app navigation and home dashboard" required>
 <label for="mobileTaskDescription">Task description</label>
-<textarea id="mobileTaskDescription" maxlength="5000" placeholder="Describe the required change, behavior, and constraints." required></textarea>
+<textarea id="mobileTaskDescription" maxlength="5000" required>Replace the starter placeholder in App.tsx with a polished, mobile-first React Native home screen and simple in-app navigation. Include sections/tabs for Mwanzo, Mauzo (POS), Bidhaa, Stock, Ripoti, and Mipangilio. Use NexBit colors: emerald #087F5B, deep black #101820, white, and a light neutral background. Keep the interface in Kiswahili. Build only the UI and local navigation state in App.tsx; do not add database calls, authentication, payment processing, printer integration, or fake saved transactions. Clearly label unfinished modules as "Bado haijaunganishwa". Preserve TypeScript compatibility and existing Expo entrypoint. Do not add dependencies.</textarea>
 <label for="mobileFilePath">File to update</label>
 <select id="mobileFilePath">
 <option value="App.tsx">App.tsx — Main app screen</option>
