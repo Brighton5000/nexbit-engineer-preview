@@ -546,7 +546,7 @@ document.getElementById("mobileProposalForm").addEventListener("submit",async ev
   document.getElementById("mobileProposalContent").textContent=data.proposed_file_content||"";
   document.getElementById("mobileProposalNotice").textContent="Proposal ID: "+data.proposal_id+" · Expires: "+data.expires_at+". No tests have been run. Approval writes only to "+data.branch+".";
   review.style.display="block";status.textContent="Proposal ready for your review. No repository files have changed.";review.scrollIntoView({behavior:"smooth",block:"start"});
- }catch(error){const notice="Proposal generation failed: "+safe(error&&error.message?error.message:"Unexpected error")+". No proposal was saved and no GitHub files were changed.";status.textContent=notice;message.textContent=notice;status.scrollIntoView({behavior:"smooth",block:"center");}
+ }catch(error){const notice="Proposal generation failed: "+safe(error&&error.message?error.message:"Unexpected error")+". No proposal was saved and no GitHub files were changed.";status.textContent=notice;message.textContent=notice;status.scrollIntoView({behavior:"smooth",block:"center"});}
  finally{button.disabled=false;button.textContent="Generate Mobile Code Proposal";}
 });
 document.getElementById("applyMobileProposal").addEventListener("click",async()=>{
