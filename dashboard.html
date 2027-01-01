@@ -127,7 +127,7 @@ th{color:#18bd8b}
 
 <div class="section">
 <h2>AI Mobile Engineer</h2>
-<p class="small">Read-only connection check for the separate retail mobile app repository. This uses your existing signed-in admin session and the server-side GitHub token. It does not write files, create branches, or change the main branch.</p>
+<p class="small">NexBit AI can initialize a starter Expo app on the dedicated development branch. It will not overwrite existing files, change main, or deploy to production.</p>
 <div class="form-actions">
 <button type="button" id="checkMobileEngineer">Test Mobile Engineer Connection</button>
 </div>
@@ -135,7 +135,9 @@ th{color:#18bd8b}
 <div class="form-actions" style="margin-top:12px">
 <button type="button" id="analyzeMobileProject">Analyze Retail App Repository</button>
 </div>
-<p class="small">Repository analysis reads project structure and selected configuration files only. It does not create commits or change files.</p>
+<div class="form-actions" style="margin-top:12px"><button type="button" id="initializeMobileProject" class="gold">Initialize Mobile App Starter</button></div>
+<p class="small">This creates branch ai-mobile-engineer-v1 from main and adds starter files only on that branch. It does not build or publish the app.</p>
+<p class="small">Repository analysis reads project structure and selected configuration files only.</p>
 <pre id="mobileProjectAnalysis" class="details" style="display:none;max-width:none;overflow:auto;white-space:pre-wrap"></pre>
 </div>
 
@@ -440,6 +442,30 @@ document.getElementById("analyzeMobileProject").addEventListener("click",async()
   button.disabled=false;
   button.textContent="Analyze Retail App Repository";
  }
+});
+
+document.getElementById("initializeMobileProject").addEventListener("click",async()=>{
+ const button=document.getElementById("initializeMobileProject");
+ const status=document.getElementById("mobileEngineerStatus");
+ const output=document.getElementById("mobileProjectAnalysis");
+ if(!confirm("Initialize the Expo mobile app starter on ai-mobile-engineer-v1? This creates files only on that development branch. The main branch and production app will not be changed."))return;
+ button.disabled=true;button.textContent="Initializing starter...";
+ status.textContent="Verifying your admin session and creating the isolated development branch...";
+ output.style.display="none";
+ try{
+  const {data:sessionData,error:sessionError}=await db.auth.getSession();
+  if(sessionError||!sessionData||!sessionData.session){status.textContent="Admin session missing or expired. Sign in again.";return;}
+  const {data,error}=await db.functions.invoke("ai-mobile-engineer",{body:{action:"initialize_project"}});
+  if(error||!data||!data.success){
+   status.textContent="Initialization failed: "+safe(data&&data.error?data.error:error?error.message:"Unknown error");
+   if(data)output.textContent=JSON.stringify(data,null,2),output.style.display="block";
+   return;
+  }
+  output.textContent=JSON.stringify(data,null,2);output.style.display="block";
+  status.textContent="Starter initialized. Repository: "+safe(data.repository)+". Branch: "+safe(data.branch)+". Files added: "+safe((data.files_created||[]).length)+". Main changed: NO. Production deployed: NO.";
+  output.scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(error){status.textContent="Initialization failed: "+safe(error&&error.message?error.message:"Unexpected error");}
+ finally{button.disabled=false;button.textContent="Initialize Mobile App Starter";}
 });
 
 document.getElementById("checkEngineer").addEventListener("click",async()=>{
